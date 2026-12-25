@@ -1,6 +1,4 @@
-from pathlib import Path
-
-html = r'''<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -299,6 +297,18 @@ html = r'''<!DOCTYPE html>
         return false;
       }
     }
+
+    const total = values.reduce((sum, value) => sum + Number(value), 0);
+    if (stage === "predictions" && total === max) {
+      $("entryError").textContent =
+        `The total of all predictions cannot equal ${max} (the number of cards this round). Change at least one prediction.`;
+      return false;
+    }
+    if (stage === "actual" && total > max) {
+      $("entryError").textContent =
+        `The total of all achieved tricks cannot be more than ${max} (the number of cards this round). Change the achieved tricks.`;
+      return false;
+    }
     return true;
   }
 
@@ -397,8 +407,4 @@ html = r'''<!DOCTYPE html>
 })();
 </script>
 </body>
-</html>'''
-
-path = Path("/mnt/data/chinees_poepen_scorekeeper.html")
-path.write_text(html, encoding="utf-8")
-print(f"Created: {path}")
+</html>
