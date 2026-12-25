@@ -1,0 +1,404 @@
+from pathlib import Path
+
+html = r'''<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#172033">
+  <title>Chinees Poepen — Scorekeeper</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #101827;
+      --panel: #1b2638;
+      --panel2: #243248;
+      --text: #f3f6fb;
+      --muted: #aab6c8;
+      --accent: #75a7ff;
+      --accent2: #3c78df;
+      --border: #35445c;
+      --good: #69d6a1;
+      --bad: #ff8585;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; padding: 24px 14px 40px;
+      background: radial-gradient(ellipse at top, #1d2b43 0%, var(--bg) 62%);
+      color: var(--text); font: 16px/1.45 system-ui, -apple-system, Segoe UI, sans-serif;
+    }
+    main { width: min(680px, 100%); margin: 0 auto; }
+    header { text-align: center; margin: 10px 0 24px; }
+    header .symbol { font-size: 34px; }
+    h1 { margin: 2px 0; font-size: clamp(26px, 6vw, 36px); letter-spacing: .02em; }
+    .subtitle { color: var(--muted); font-size: 12px; letter-spacing: .18em; font-weight: 700; }
+    h2 { font-size: 20px; margin: 0 0 14px; }
+    .card {
+      background: color-mix(in srgb, var(--panel) 94%, transparent);
+      border: 1px solid var(--border); border-radius: 18px;
+      padding: 20px; margin: 14px 0; box-shadow: 0 12px 30px #0002;
+    }
+    .muted, .hint { color: var(--muted); }
+    .hint { font-size: 13px; }
+    label { display: block; font-size: 14px; font-weight: 650; margin: 12px 0 6px; }
+    input {
+      width: 100%; min-width: 0; padding: 12px 13px; border-radius: 10px;
+      border: 1px solid var(--border); background: #111b2b; color: var(--text);
+      font: inherit; outline: none;
+    }
+    input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px #75a7ff22; }
+    button {
+      border: 0; border-radius: 11px; padding: 12px 16px; font: inherit;
+      font-weight: 700; cursor: pointer; color: #101827; background: var(--accent);
+    }
+    button:hover { filter: brightness(1.08); }
+    button:focus-visible { outline: 3px solid white; outline-offset: 2px; }
+    button.secondary { background: var(--panel2); color: var(--text); border: 1px solid var(--border); }
+    button.danger { background: #4a2933; color: #ffd9df; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    .player-setup, .player-entry, .score-row {
+      display: flex; align-items: center; gap: 10px; margin: 9px 0;
+    }
+    .player-setup input, .player-entry input { flex: 1; }
+    .player-setup button { padding: 9px 12px; }
+    .full { width: 100%; margin-top: 14px; }
+    .sequence { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+    .chip {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 34px; padding: 6px 10px; border-radius: 9px;
+      background: var(--panel2); border: 1px solid var(--border); font-weight: 750;
+    }
+    .chip.current { background: var(--accent2); border-color: var(--accent); color: white; }
+    .round-banner {
+      background: #111b2b; border: 1px solid var(--border); border-radius: 14px;
+      text-align: center; padding: 18px; margin: 12px 0 18px;
+    }
+    .round-number { font-size: 42px; font-weight: 800; line-height: 1.1; }
+    .round-label { color: var(--muted); font-size: 12px; font-weight: 750; letter-spacing: .13em; }
+    .progress { display: flex; gap: 6px; margin: 14px 0 20px; }
+    .progress span { height: 5px; border-radius: 10px; background: var(--panel2); flex: 1; }
+    .progress span.done { background: var(--accent2); }
+    .entry-card { background: #111b2b; border: 1px solid var(--border); border-radius: 13px; padding: 13px; margin: 10px 0; }
+    .entry-card label { margin: 0 0 8px; font-size: 16px; }
+    .score-row { padding: 13px; background: #111b2b; border: 1px solid var(--border); border-radius: 12px; }
+    .rank { font-size: 19px; font-weight: 800; width: 26px; }
+    .player-info { flex: 1; min-width: 0; }
+    .player-info strong { display: block; overflow-wrap: anywhere; }
+    .small { color: var(--muted); font-size: 12px; }
+    .total { font-size: 23px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .positive { color: var(--good); }
+    .negative { color: var(--bad); }
+    .actions { display: flex; gap: 9px; flex-wrap: wrap; }
+    .actions button { flex: 1; }
+    details { margin-top: 14px; }
+    summary { cursor: pointer; color: var(--accent); font-weight: 700; padding: 8px 0; }
+    .history-round { padding: 12px; border-radius: 11px; background: #111b2b; margin: 9px 0; }
+    .history-round p { margin: 5px 0; font-size: 13px; color: var(--muted); }
+    .winner { text-align: center; font-size: 18px; color: var(--good); font-weight: 800; }
+    .hidden { display: none !important; }
+    .error { color: var(--bad); font-size: 13px; min-height: 18px; margin-top: 8px; }
+    footer { color: var(--muted); text-align: center; font-size: 12px; margin-top: 22px; }
+    @media (max-width: 420px) {
+      .card { padding: 16px; }
+      body { padding-inline: 10px; }
+      .total { font-size: 20px; }
+    }
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="symbol" aria-hidden="true">♠ ♥ ♦ ♣</div>
+    <h1>Chinees Poepen</h1>
+    <div class="subtitle">SCOREKEEPER</div>
+  </header>
+
+  <section id="setup" class="card">
+    <h2>Game setup</h2>
+    <label>Players</label>
+    <div id="playerNames"></div>
+    <button id="addPlayer" class="secondary" type="button">＋ Add player</button>
+
+    <label for="maxCards">Maximum number of cards</label>
+    <input id="maxCards" type="number" min="1" max="52" value="5" inputmode="numeric">
+    <p class="hint">The game counts up to the maximum, plays that number twice, then counts down to 1.</p>
+    <div id="sequencePreview" class="sequence" aria-label="Round sequence"></div>
+    <p id="setupError" class="error" role="alert"></p>
+    <button id="startGame" class="full" type="button">Start game →</button>
+  </section>
+
+  <section id="game" class="card hidden">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+      <strong id="roundCount">Round 1</strong>
+      <span class="muted" id="roundCards">1 card</span>
+    </div>
+    <div id="roundSequence" class="sequence"></div>
+    <div class="round-banner">
+      <div class="round-label">CARDS THIS ROUND</div>
+      <div id="cardCount" class="round-number">1</div>
+      <div id="stageHint" class="hint">Enter everyone's predictions</div>
+    </div>
+    <div class="progress"><span id="progressPred" class="done"></span><span id="progressActual"></span></div>
+    <h2 id="entryTitle">Predicted tricks</h2>
+    <div id="entries"></div>
+    <p id="entryError" class="error" role="alert"></p>
+    <button id="continueButton" class="full" type="button">Continue to achieved tricks →</button>
+    <button id="backButton" class="full secondary hidden" type="button">← Back to predictions</button>
+  </section>
+
+  <section id="summary" class="card hidden">
+    <div id="summaryHeading"></div>
+    <h2>Leaderboard</h2>
+    <div id="leaderboard"></div>
+    <details id="historyDetails">
+      <summary>View round history</summary>
+      <div id="historyList"></div>
+    </details>
+    <button id="nextRound" class="full" type="button">Next round →</button>
+    <button id="newGame" class="full secondary" type="button">New game</button>
+  </section>
+
+  <footer>Your scores stay in this browser tab while the game is open.</footer>
+</main>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  let players = [];
+  let rounds = [];
+  let roundIndex = 0;
+  let stage = "predictions";
+  let bids = [];
+  let actual = [];
+  let history = [];
+
+  const show = id => $(id).classList.remove("hidden");
+  const hide = id => $(id).classList.add("hidden");
+  const escapeHtml = value => String(value).replace(/[&<>"']/g, ch =>
+    ({ "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[ch])
+  );
+
+  function addNameField(value = "") {
+    const row = document.createElement("div");
+    row.className = "player-setup";
+    row.innerHTML = `<input type="text" maxlength="30" placeholder="Player name" aria-label="Player name">
+      <button type="button" class="danger" aria-label="Remove player">✕</button>`;
+    row.querySelector("input").value = value;
+    row.querySelector("button").addEventListener("click", () => {
+      if ($("playerNames").children.length > 2) row.remove();
+      else $("setupError").textContent = "A game needs at least 2 players.";
+    });
+    $("playerNames").appendChild(row);
+  }
+
+  function makeRounds(max) {
+    const result = [];
+    for (let n = 1; n <= max; n++) result.push(n);
+    result.push(max);
+    for (let n = max - 1; n >= 1; n--) result.push(n);
+    return result;
+  }
+
+  function updatePreview() {
+    const max = Number($("maxCards").value);
+    $("sequencePreview").innerHTML = "";
+    if (!Number.isInteger(max) || max < 1 || max > 52) return;
+    makeRounds(max).forEach(n => {
+      const chip = document.createElement("span");
+      chip.className = "chip";
+      chip.textContent = n;
+      $("sequencePreview").appendChild(chip);
+    });
+  }
+
+  function startGame() {
+    $("setupError").textContent = "";
+    const names = [...$("playerNames").querySelectorAll("input")]
+      .map(input => input.value.trim()).filter(Boolean);
+    const max = Number($("maxCards").value);
+    if (names.length < 2) {
+      $("setupError").textContent = "Please enter at least 2 player names.";
+      return;
+    }
+    if (new Set(names.map(n => n.toLowerCase())).size !== names.length) {
+      $("setupError").textContent = "Player names must be unique.";
+      return;
+    }
+    if (!Number.isInteger(max) || max < 1 || max > 52) {
+      $("setupError").textContent = "Choose a maximum between 1 and 52 cards.";
+      return;
+    }
+    players = names.map(name => ({ name, score: 0 }));
+    rounds = makeRounds(max);
+    roundIndex = 0;
+    history = [];
+    bids = names.map(() => "");
+    actual = names.map(() => "");
+    stage = "predictions";
+    hide("setup");
+    hide("summary");
+    show("game");
+    renderRound();
+  }
+
+  function renderRound() {
+    const cards = rounds[roundIndex];
+    $("roundCount").textContent = `Round ${roundIndex + 1} of ${rounds.length}`;
+    $("roundCards").textContent = `${cards} ${cards === 1 ? "card" : "cards"}`;
+    $("cardCount").textContent = cards;
+    $("roundSequence").innerHTML = "";
+    rounds.forEach((n, i) => {
+      const chip = document.createElement("span");
+      chip.className = "chip" + (i === roundIndex ? " current" : "");
+      chip.textContent = n;
+      $("roundSequence").appendChild(chip);
+    });
+    $("stageHint").textContent = stage === "predictions"
+      ? "Enter everyone's predictions" : "Enter everyone's achieved tricks";
+    $("entryTitle").textContent = stage === "predictions" ? "Predicted tricks" : "Achieved tricks";
+    $("progressPred").classList.toggle("done", true);
+    $("progressActual").classList.toggle("done", stage === "actual");
+    $("continueButton").textContent = stage === "predictions"
+      ? "Continue to achieved tricks →" : "Calculate scores";
+    $("backButton").classList.toggle("hidden", stage !== "actual");
+    $("entryError").textContent = "";
+    renderEntries();
+  }
+
+  function renderEntries() {
+    const values = stage === "predictions" ? bids : actual;
+    $("entries").innerHTML = "";
+    players.forEach((player, i) => {
+      const div = document.createElement("div");
+      div.className = "entry-card";
+      const label = document.createElement("label");
+      label.textContent = player.name;
+      label.htmlFor = `entry-${i}`;
+      const input = document.createElement("input");
+      input.id = `entry-${i}`;
+      input.type = "number";
+      input.min = "0";
+      input.max = String(rounds[roundIndex]);
+      input.step = "1";
+      input.inputMode = "numeric";
+      input.placeholder = "Number of tricks";
+      input.value = values[i];
+      input.addEventListener("input", () => { values[i] = input.value; });
+      div.append(label, input);
+      $("entries").appendChild(div);
+    });
+  }
+
+  function validateEntries(values) {
+    const max = rounds[roundIndex];
+    for (let i = 0; i < values.length; i++) {
+      if (values[i] === "" || !Number.isInteger(Number(values[i])) ||
+          Number(values[i]) < 0 || Number(values[i]) > max) {
+        $("entryError").textContent =
+          `Enter a whole number from 0 to ${max} for every player.`;
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function scoreRound() {
+    const cards = rounds[roundIndex];
+    const roundPlayers = players.map((player, i) => {
+      const bid = Number(bids[i]);
+      const got = Number(actual[i]);
+      const points = bid === got ? 10 + got * 2 : -2 * Math.abs(bid - got);
+      return { name: player.name, bid, got, points };
+    });
+    roundPlayers.forEach((p, i) => players[i].score += p.points);
+    history.push({ round: roundIndex + 1, cards, players: roundPlayers });
+    hide("game");
+    show("summary");
+    renderSummary(false);
+  }
+
+  function renderSummary(finished) {
+    const sorted = [...players].sort((a, b) => b.score - a.score);
+    const topScore = sorted[0].score;
+    const winners = sorted.filter(p => p.score === topScore);
+    $("summaryHeading").innerHTML = finished
+      ? `<div class="winner">🏆 ${winners.length > 1 ? "Tie: " + winners.map(p => escapeHtml(p.name)).join(" & ") : "Winner: " + escapeHtml(winners[0].name)}</div><p class="hint" style="text-align:center">Game finished!</p>`
+      : `<p class="hint" style="text-align:center">Round ${roundIndex + 1} completed · ${rounds[roundIndex]} cards</p>`;
+    $("leaderboard").innerHTML = "";
+    sorted.forEach((p, i) => {
+      const last = history[history.length - 1].players.find(x => x.name === p.name);
+      const row = document.createElement("div");
+      row.className = "score-row";
+      const changeClass = last.points >= 0 ? "positive" : "negative";
+      row.innerHTML = `<span class="rank">${i + 1}.</span>
+        <div class="player-info"><strong>${escapeHtml(p.name)}</strong>
+        <span class="small">This round: <span class="${changeClass}">${last.points > 0 ? "+" : ""}${last.points}</span> points</span></div>
+        <span class="total">${p.score}</span>`;
+      $("leaderboard").appendChild(row);
+    });
+    $("historyList").innerHTML = "";
+    [...history].reverse().forEach(h => {
+      const div = document.createElement("div");
+      div.className = "history-round";
+      div.innerHTML = `<strong>Round ${h.round} · ${h.cards} ${h.cards === 1 ? "card" : "cards"}</strong>` +
+        h.players.map(p => `<p>${escapeHtml(p.name)}: bid ${p.bid}, got ${p.got} · <b>${p.points > 0 ? "+" : ""}${p.points}</b></p>`).join("");
+      $("historyList").appendChild(div);
+    });
+    $("historyDetails").open = false;
+    $("nextRound").classList.toggle("hidden", finished);
+    $("nextRound").textContent = roundIndex + 1 >= rounds.length ? "Finish game" : "Next round →";
+  }
+
+  function nextRound() {
+    if (roundIndex + 1 >= rounds.length) {
+      renderSummary(true);
+      $("nextRound").classList.add("hidden");
+      return;
+    }
+    roundIndex++;
+    bids = players.map(() => "");
+    actual = players.map(() => "");
+    stage = "predictions";
+    hide("summary");
+    show("game");
+    renderRound();
+  }
+
+  function newGame() {
+    if (!confirm("Start a new game? The current scores will be cleared.")) return;
+    hide("game");
+    hide("summary");
+    show("setup");
+  }
+
+  $("addPlayer").addEventListener("click", () => addNameField());
+  $("maxCards").addEventListener("input", updatePreview);
+  $("startGame").addEventListener("click", startGame);
+  $("continueButton").addEventListener("click", () => {
+    $("entryError").textContent = "";
+    if (stage === "predictions") {
+      if (!validateEntries(bids)) return;
+      stage = "actual";
+      renderRound();
+    } else {
+      if (!validateEntries(actual)) return;
+      scoreRound();
+    }
+  });
+  $("backButton").addEventListener("click", () => {
+    stage = "predictions";
+    renderRound();
+  });
+  $("nextRound").addEventListener("click", nextRound);
+  $("newGame").addEventListener("click", newGame);
+
+  ["Player 1", "Player 2", "Player 3", "Player 4"].forEach(addNameField);
+  updatePreview();
+})();
+</script>
+</body>
+</html>'''
+
+path = Path("/mnt/data/chinees_poepen_scorekeeper.html")
+path.write_text(html, encoding="utf-8")
+print(f"Created: {path}")
