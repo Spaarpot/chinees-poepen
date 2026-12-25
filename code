@@ -1,0 +1,118 @@
+
+def bereken_score(geboden, gehaald):
+    if geboden == gehaald:
+        return 10 + (gehaald * 2)
+
+    return -2 * abs(geboden - gehaald)
+
+
+def toon_tussenstand(spelers):
+    print("\n========== LEADERBOARD ==========")
+
+    gesorteerd = sorted(
+        spelers,
+        key=lambda x: x["score"],
+        reverse=True
+    )
+
+    for i, speler in enumerate(gesorteerd):
+        print(f"{i + 1}. {speler['naam']}: {speler['score']} punten")
+
+    print("=================================")
+
+
+def main():
+    print("=================================")
+    print("       CHINEES POEPEN")
+    print("          SCOREKEEPER")
+    print("=================================")
+
+    spelers = []
+
+    aantal = int(input("\nAantal spelers: "))
+
+    for i in range(aantal):
+        naam = input(f"Naam speler {i + 1}: ")
+
+        spelers.append({
+            "naam": naam,
+            "score": 0,
+            "geboden": 0
+        })
+
+    max_kaarten = int(input("\nMaximum aantal kaarten: "))
+
+    if max_kaarten < 1:
+        print("Maximum must be at least 1!")
+        return
+
+    # Create round sequence
+    rondes = []
+
+    # Count up
+    for i in range(1, max_kaarten + 1):
+        rondes.append(i)
+
+    # Maximum round a second time
+    rondes.append(max_kaarten)
+
+    # Count down
+    for i in range(max_kaarten - 1, 0, -1):
+        rondes.append(i)
+
+    # Play rounds
+    for ronde, kaarten in enumerate(rondes, start=1):
+
+        print("\n=================================")
+        print(f"RONDE {ronde}/{len(rondes)}")
+        print(f"AANTAL KAARTEN: {kaarten}")
+        print("=================================")
+
+        # Predictions
+        print("\n--- VOORSPELDE SLAGEN ---")
+
+        for speler in spelers:
+            speler["geboden"] = int(
+                input(f"{speler['naam']}: ")
+            )
+
+        # Actual tricks
+        print("\n--- BEHAALDE SLAGEN ---")
+
+        for speler in spelers:
+            gehaald = int(input(f"{speler['naam']}: "))
+
+            punten = bereken_score(
+                speler["geboden"],
+                gehaald
+            )
+
+            speler["score"] += punten
+
+            print(f"{speler['naam']}: {punten:+} punten")
+
+        toon_tussenstand(spelers)
+
+        # End automatically after final round
+        if ronde < len(rondes):
+            input("\nPress ENTER to continue...")
+
+    # Final results
+    print("\n=================================")
+    print("           EINDSCORE")
+    print("=================================")
+
+    gesorteerd = sorted(
+        spelers,
+        key=lambda x: x["score"],
+        reverse=True
+    )
+
+    for i, speler in enumerate(gesorteerd):
+        print(f"{i + 1}. {speler['naam']}: {speler['score']} punten")
+
+    print("\nWINNAAR:", gesorteerd[0]["naam"])
+    print("=================================")
+
+
+main()
